@@ -1,0 +1,112 @@
+
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mijn doelen 2027</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f7f8f7;color:#202522;font-family:Arial,sans-serif}
+main{max-width:760px;margin:auto;padding:35px 20px}
+h1{font-size:38px;letter-spacing:-1px;margin-bottom:5px}
+p{color:#707872}
+.panel,.category{background:white;border:1px solid #e6e9e6;border-radius:16px;padding:20px;margin:16px 0}
+h2{font-size:19px}
+textarea{width:100%;height:120px;padding:14px;border:1px solid #ddd;border-radius:10px;font-size:16px}
+button{background:#354b3d;color:white;border:0;border-radius:10px;padding:13px 18px;font-size:15px;cursor:pointer}
+.goal{display:flex;gap:12px;padding:12px 0;border-top:1px solid #eee}
+.goal input{width:19px;height:19px}
+.goal span{flex:1}
+.done{text-decoration:line-through;color:#89918b}
+.bar{height:9px;background:#354b3d;width:0;border-radius:10px}
+.track{background:#edf0ed;border-radius:10px;overflow:hidden}
+</style>
+</head>
+<body>
+<main>
+<h1>Mijn doelen 2027</h1>
+<p>Kleine stappen. Grote veranderingen.</p>
+
+<section class="panel">
+<h2>Wat wil je bereiken?</h2>
+<p>Schrijf je wensen in je eigen woorden. De AI maakt er doelen van.</p>
+<textarea id="wish" placeholder="Ik wil gezonder leven, sparen en mijn opleiding afronden..."></textarea>
+<p><button id="make">Maak mijn doelen met AI</button></p>
+<p id="status"></p>
+</section>
+
+<section class="panel">
+<h2>Mijn voortgang: <span id="percent">0%</span></h2>
+<div class="track"><div class="bar" id="bar"></div></div>
+<p id="progress">0 van 0 doelen afgerond</p>
+</section>
+
+<div id="categories"></div>
+</main>
+
+<script>
+const names=["Gezondheid & welzijn","School & werk","Persoonlijke groei","Geld & sparen","Hobby's & vrije tijd","Overig"];
+let goals=JSON.parse(localStorage.getItem("doelen2027")||"{}");
+names.forEach(n=>goals[n]??=[]);
+
+function save(){
+ localStorage.setItem("doelen2027",JSON.stringify(goals));
+ render();
+}
+function render(){
+ const root=document.getElementById("categories");
+ root.innerHTML="";
+ let total=0,done=0;
+ names.forEach(name=>{
+  const section=document.createElement("section");
+  section.className="category";
+  const h=document.createElement("h2");
+  h.textContent=name;
+  section.append(h);
+  goals[name].forEach((g,i)=>{
+   total++;if(g.done)done++;
+   const row=document.createElement("label");
+   row.className="goal";
+   const cb=document.createElement("input");
+   cb.type="checkbox";cb.checked=g.done;
+   cb.onchange=()=>{g.done=cb.checked;save()};
+   const span=document.createElement("span");
+   span.textContent=g.text;
+   if(g.done)span.className="done";
+   const del=document.createElement("button");
+   del.textContent="×";
+   del.onclick=()=>{goals[name].splice(i,1);save()};
+   row.append(cb,span,del);
+   section.append(row);
+  });
+  root.append(section);
+ });
+ const pct=total?Math.round(done/total*100):0;
+ document.getElementById("percent").textContent=pct+"%";
+ document.getElementById("bar").style.width=pct+"%";
+ document.getElementById("progress").textContent=done+" van "+total+" doelen afgerond";
+}
+document.getElementById("make").onclick=async()=>{
+ const wish=document.getElementById("wish").value.trim();
+ const status=document.getElementById("status");
+ if(!wish){status.textContent="Schrijf eerst je wensen op.";return}
+ status.textContent="AI maakt je doelen...";
+ try{
+  const response=await fetch("/.netlify/functions/create-goals",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({wish})
+  });
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"AI-fout");
+  names.forEach(n=>(data.goals[n]||[]).forEach(t=>goals[n].push({text:t,done:false})));
+  save();
+  document.getElementById("wish").value="";
+  status.textContent="Je doelen zijn toegevoegd!";
+ }catch(e){status.textContent="AI-koppeling werkt nog niet. "+e.message}
+};
+render();
+</script>
+</body>
+</html>
